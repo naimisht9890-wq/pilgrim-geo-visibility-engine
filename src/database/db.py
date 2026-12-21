@@ -1,97 +1,102 @@
 
-import sqlite3
-from pathlib import Path
+import os
+import time
+import requests
+from dotenv import load_dotenv
 
-# Locate the project root
-BASE_DIR = Path(__file__).resolve().parents[2]
+load_dotenv()
 
-# Database location
-DB_PATH = BASE_DIR / "data" / "geo_engine.db"
+SUPABASE_URL = os.getenv("SUPABASE_URL", "").rstrip("/")
+SUPABASE_SECRET_KEY = os.getenv("SUPABASE_SECRET_KEY")
+
+TABLE_URL = f"{SUPABASE_URL}/rest/v1/discussions"
+
+HEADERS = {
+    "apikey": SUPABASE_SECRET_KEY or "",
+    "Content-Type": "application/json",
+    "Prefer": "resolution=merge-duplicates,return=minimal"
+}
 
 
-def get_connection():
-    """Create database and discussions table if they don't exist."""
+def check_configuration():
+    if not SUPABASE_URL or not SUPABASE_SECRET_KEY:
+        raise ValueError("Supabase credentials are missing from .env")
 
-    DB_PATH.parent.mkdir(parents=True, exist_ok=True)
 
-    connection = sqlite3.connect(DB_PATH)
+def request_with_retry(method, url, **kwargs):
+    max_attempts = 3
 
-    connection.execute("""
-        CREATE TABLE IF NOT EXISTS discussions (
-            source_id TEXT PRIMARY KEY,
-            source TEXT NOT NULL,
-            title TEXT,
-            text TEXT,
-            url TEXT NOT NULL,
-            created_at TEXT,
-            community TEXT,
-            collected_at TEXT DEFAULT CURRENT_TIMESTAMP
-        )
-    """)
+    for attempt in range(1, max_attempts + 1):
+        try:
+            response = requests.request(
+                method,
+                url,
+                **kwargs
+            )
+            response.raise_for_status()
+            return response
 
-    connection.commit()
-    return connection
+        except (
+            requests.exceptions.SSLError,
+            requests.exceptions.ConnectionError,
+            requests.exceptions.Timeout
+        ):
+            if attempt == max_attempts:
+                raise
+
+            wait_seconds = attempt * 2
+            print(
+                f"Supabase connection interrupted. "
+                f"Retrying in {wait_seconds} seconds "
+                f"({attempt}/{max_attempts - 1})..."
+            )
+            time.sleep(wait_seconds)
 
 
 def save_discussion(discussion):
-    """Save a discussion without inserting duplicates."""
+    check_configuration()
 
-    connection = get_connection()
+    request_with_retry(
+        "POST",
+        TABLE_URL,
+        params={"on_conflict": "source_id"},
+        headers=HEADERS,
+        json=discussion,
+        timeout=30
+    )
 
-    try:
-        connection.execute("""
-            INSERT OR IGNORE INTO discussions
-            (source_id, source, title, text, url, created_at, community)
-            VALUES (?, ?, ?, ?, ?, ?, ?)
-        """, (
-            discussion["source_id"],
-            discussion["source"],
-            discussion.get("title"),
-            discussion.get("text"),
-            discussion["url"],
-            discussion.get("created_at"),
-            discussion.get("community")
-        ))
-
-        connection.commit()
-
-    finally:
-        connection.close()
 
 def get_all_discussions():
-    """Retrieve all stored discussions."""
+    check_configuration()
 
-    connection = get_connection()
+    records = []
+    start = 0
+    page_size = 1000
 
-    try:
-        cursor = connection.execute("""
-            SELECT
-                source_id,
-                source,
-                title,
-                text,
-                url,
-                created_at,
-                community,
-                collected_at
-            FROM discussions
-            ORDER BY collected_at DESC
-        """)
+    while True:
+        headers = {
+            "apikey": SUPABASE_SECRET_KEY,
+            "Range-Unit": "items",
+            "Range": f"{start}-{start + page_size - 1}"
+        }
 
-        columns = [column[0] for column in cursor.description]
+        response = request_with_retry(
+            "GET",
+            TABLE_URL,
+            params={
+                "select": "*",
+                "order": "collected_at.desc"
+            },
+            headers=headers,
+            timeout=30
+        )
 
-        return [
-            dict(zip(columns, row))
-            for row in cursor.fetchall()
-        ]
+        batch = response.json()
+        records.extend(batch)
 
-    finally:
-        connection.close()
+        if len(batch) < page_size:
+            break
 
+        start += page_size
 
-
-if __name__ == "__main__":
-    connection = get_connection()
-    print("Database initialized successfully!")
-    print(f"Database location: {DB_PATH}")
-    connection.close()
+    return records
