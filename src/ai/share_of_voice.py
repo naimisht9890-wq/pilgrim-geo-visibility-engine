@@ -6,7 +6,7 @@ from pathlib import Path
 
 from src.ai.gemini_client import ask_gemini, MODEL_NAME
 
-BASE_DIR = Path(__file__).resolve().parents[2]
+BASE_DIR = Path(__file__).resolve().parents[1].parent
 OUTPUT_FILE = BASE_DIR / "output" / "share_of_voice.csv"
 
 BRANDS = [
@@ -41,32 +41,57 @@ def mentions_brand(answer, brand):
 
 
 def run_share_of_voice():
-    results = []
 
-    for index, question in enumerate(QUESTIONS, start=1):
-        print(f"\nQuestion {index}/{len(QUESTIONS)}")
-        print(question)
+    question_list = "\n".join(
+        f"{index}. {question}"
+        for index, question in enumerate(QUESTIONS, start=1)
+    )
 
-        try:
-            answer = ask_gemini(question)
-            if not answer:
-                continue
+    prompt = f"""
+Answer each of the following five questions independently.
 
-            results.append(answer)
-            print("Answer received.")
+Questions:
+{question_list}
 
-        except Exception as error:
-            print("Question failed:", error)
+Instructions:
+- Give a concise, natural answer to each question.
+- Mention relevant Indian hair care brands when appropriate.
+- Do not force brand mentions.
+- Do not invent product claims.
+- Clearly label each answer as ANSWER 1, ANSWER 2, etc.
+"""
 
-    if not results:
-        raise RuntimeError("No Gemini answers were collected.")
+    print("Sending five questions in one Gemini request...")
+
+    answer = ask_gemini(prompt)
+
+    if not answer:
+        raise RuntimeError("Gemini returned an empty response.")
+
+    answer_sections = re.split(
+        r"ANSWER\s*[1-5]\s*[:.)-]?",
+        answer,
+        flags=re.IGNORECASE
+    )
+
+    answer_sections = [
+        section.strip()
+        for section in answer_sections
+        if section.strip()
+    ]
+
+    if len(answer_sections) != 5:
+        raise RuntimeError(
+            f"Expected 5 answer sections, received {len(answer_sections)}. "
+            "No SOV data was saved."
+        )
 
     rows = []
 
     for brand in BRANDS:
         count = sum(
-            mentions_brand(answer, brand)
-            for answer in results
+            mentions_brand(section, brand)
+            for section in answer_sections
         )
 
         rows.append({
@@ -74,7 +99,7 @@ def run_share_of_voice():
             "model": MODEL_NAME,
             "brand": brand,
             "answers_mentioning": count,
-            "total_questions": len(results)
+            "total_questions": len(answer_sections)
         })
 
     OUTPUT_FILE.parent.mkdir(parents=True, exist_ok=True)
@@ -92,8 +117,6 @@ def run_share_of_voice():
         writer.writerows(rows)
 
     print("\nShare of Voice results saved.")
-    print("Successful answers:", len(results))
-    print("Saved to:", OUTPUT_FILE)
 
     for row in rows:
         print(
@@ -102,6 +125,8 @@ def run_share_of_voice():
             "/",
             row["total_questions"]
         )
+
+    print("Saved to:", OUTPUT_FILE)
 
 
 if __name__ == "__main__":
