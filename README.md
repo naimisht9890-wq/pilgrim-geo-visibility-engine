@@ -17,10 +17,11 @@ This project addresses three objectives:
 ## Features
 
 - Discussion collection using Tavily Search API.
+- Optional official Reddit collection through PRAW.
 - Persistent discussion storage using Supabase.
 - Duplicate prevention using unique source IDs.
 - Discussion classification and human-review workflow.
-- Rule-based grouping of recurring questions.
+- Semantic TF-IDF clustering of recurring questions.
 - Export of the top question groups to CSV.
 - Three Markdown content drafts.
 - Gemini-powered brand mention measurement.
@@ -113,6 +114,9 @@ TAVILY_API_KEY=your_tavily_api_key
 GEMINI_API_KEY=your_gemini_api_key
 SUPABASE_URL=your_supabase_project_url
 SUPABASE_SECRET_KEY=your_supabase_secret_key
+REDDIT_CLIENT_ID=your_reddit_client_id
+REDDIT_CLIENT_SECRET=your_reddit_client_secret
+REDDIT_USER_AGENT=pilgrim-geo-visibility-engine/1.0
 ```
 
 Never commit `.env` or expose API keys publicly.
@@ -178,12 +182,12 @@ The workflow can also be triggered manually.
 
 ## Important Limitations
 
-- Current discussion collection uses Tavily-discovered Quora pages; Reddit integration is not implemented.
+- Reddit collection is optional and requires Reddit API credentials.
 - Search results are not equivalent to verified individual user conversations.
-- Question grouping currently uses rule-based categories, not semantic clustering.
+- Question grouping uses semantic text clustering and should still be reviewed for distinctness.
 - Publication dates are unavailable for many collected records, so recency analysis is limited.
 - The current share-of-voice method counts brand-name mentions in five Gemini-generated answers.
-- AI-cited source URLs are not currently tracked.
+- AI-cited source URLs are recorded when Gemini includes them in the answer text.
 - Content outputs are drafts and require human review before publication.
 
 ## Project Status

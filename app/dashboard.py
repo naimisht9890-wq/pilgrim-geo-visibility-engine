@@ -15,6 +15,7 @@ BASE_DIR = Path(__file__).resolve().parents[1]
 QUESTIONS_FILE = BASE_DIR / "output" / "questions.csv"
 SOV_FILE = BASE_DIR / "output" / "share_of_voice.csv"
 REVIEW_FILE = BASE_DIR / "output" / "discussion_review.csv"
+CITATIONS_FILE = BASE_DIR / "output" / "cited_sources.csv"
 
 BRANDS = [
     "Pilgrim",
@@ -236,6 +237,7 @@ def read_report(path):
 questions = read_report(QUESTIONS_FILE)
 sov = read_report(SOV_FILE)
 reviews = read_report(REVIEW_FILE)
+citations = read_report(CITATIONS_FILE)
 
 
 # --------------------------------------------------
@@ -355,7 +357,7 @@ with st.sidebar:
         unsafe_allow_html=True,
     )
 
-    st.caption("Sources: Tavily-discovered public pages")
+    st.caption("Sources: Tavily public pages + optional Reddit")
     st.caption("AI answer model: Gemini")
 
     st.markdown("---")
@@ -735,6 +737,17 @@ elif page == "Brand visibility":
             hide_index=True,
         )
 
+        if not citations.empty:
+            st.markdown("### Sources cited by Gemini")
+            st.dataframe(
+                citations.sort_values(
+                    ["run_date", "question_number"],
+                    ascending=False,
+                ),
+                use_container_width=True,
+                hide_index=True,
+            )
+
     else:
         st.info("share_of_voice.csv is not available yet.")
 
@@ -766,8 +779,8 @@ else:
         st.markdown("### Discussion collection")
 
         st.write(
-            "Public pages discovered through Tavily search. "
-            "The current configured collector is focused on Quora results."
+            "Public pages discovered through Tavily search and, "
+            "when configured, the official Reddit API."
         )
 
         st.markdown("### Review process")
@@ -782,8 +795,8 @@ else:
         st.markdown("### Question grouping")
 
         st.write(
-            "Deterministic keyword-to-category mapping. "
-            "Group labels are provisional categories, not semantic clusters."
+            "TF-IDF text similarity and agglomerative clustering. "
+            "Group labels are provisional and should be reviewed."
         )
 
         st.markdown("### Share of Voice")
@@ -823,6 +836,7 @@ else:
     st.write("- output/questions.csv")
     st.write("- output/share_of_voice.csv")
     st.write("- output/discussion_review.csv")
+    st.write("- output/cited_sources.csv")
 
 
 # --------------------------------------------------

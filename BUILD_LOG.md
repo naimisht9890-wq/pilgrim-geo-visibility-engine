@@ -23,7 +23,7 @@ The objective is to build a system that discovers audience questions, identifies
 - Created search queries around hair fall, hair growth, and product experiences in India.
 - Implemented URL-based duplicate identification.
 - Collected publicly discoverable Quora pages.
-- Reddit API access was not implemented.
+- Added optional official Reddit collection through PRAW.
 
 ### 3. Data Normalization and Storage
 - Implemented discussion normalization and validation.
@@ -106,12 +106,12 @@ The drafts avoid promises of curing hair fall or guaranteeing hair regrowth.
 
 ## Known Limitations
 
-1. Current collection uses Tavily-discovered Quora pages, not Reddit discussions.
+1. Reddit collection is optional and requires Reddit API credentials.
 2. Search result pages do not necessarily represent individual user conversations.
-3. Question grouping uses rule-based categories rather than semantic clustering.
+3. Semantic clustering can merge or separate ambiguous questions and requires human review.
 4. Publication dates are missing for many records, limiting recency analysis.
 5. Share of voice is based on five fixed Gemini questions and is not representative of all AI answers.
-6. AI-cited source URLs are not currently tracked.
+6. Cited URL extraction depends on the model including usable URLs in its response.
 7. Human review is required before publishing generated content.
 
 ---

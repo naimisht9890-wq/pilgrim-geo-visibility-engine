@@ -2,6 +2,7 @@
 import os
 from dotenv import load_dotenv
 from google import genai
+from google.genai import types
 
 load_dotenv()
 
@@ -14,10 +15,17 @@ if not API_KEY:
 client = genai.Client(api_key=API_KEY)
 
 
-def ask_gemini(prompt):
+def ask_gemini(prompt, temperature=0.0, use_google_search=False):
+    config = types.GenerateContentConfig(
+        temperature=temperature,
+    )
+    if use_google_search:
+        config.tools = [types.Tool(google_search=types.GoogleSearch())]
+
     response = client.models.generate_content(
         model=MODEL_NAME,
-        contents=prompt
+        contents=prompt,
+        config=config,
     )
 
     return response.text

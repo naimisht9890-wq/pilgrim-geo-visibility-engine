@@ -56,6 +56,7 @@ def export_questions():
     print("Question groups generated:", len(groups))
     print("Groups exported:", min(len(groups), 30))
     print("Saved to:", OUTPUT_FILE)
+    return groups[:30]
 
 
 if __name__ == "__main__":

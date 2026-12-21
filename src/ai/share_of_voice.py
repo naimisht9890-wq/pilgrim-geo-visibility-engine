@@ -8,6 +8,7 @@ from src.ai.gemini_client import ask_gemini, MODEL_NAME
 
 BASE_DIR = Path(__file__).resolve().parents[1].parent
 OUTPUT_FILE = BASE_DIR / "output" / "share_of_voice.csv"
+CITATIONS_FILE = BASE_DIR / "output" / "cited_sources.csv"
 
 BRANDS = [
     "Pilgrim",
@@ -32,6 +33,13 @@ FIELDS = [
     "brand",
     "answers_mentioning",
     "total_questions"
+]
+
+CITATION_FIELDS = [
+    "run_date",
+    "model",
+    "question_number",
+    "source_url",
 ]
 
 
@@ -63,7 +71,11 @@ Instructions:
 
     print("Sending five questions in one Gemini request...")
 
-    answer = ask_gemini(prompt)
+    answer = ask_gemini(
+        prompt,
+        temperature=0.0,
+        use_google_search=True,
+    )
 
     if not answer:
         raise RuntimeError("Gemini returned an empty response.")
@@ -115,6 +127,26 @@ Instructions:
             writer.writeheader()
 
         writer.writerows(rows)
+
+    citation_rows = []
+    for question_number, section in enumerate(answer_sections, start=1):
+        for url in dict.fromkeys(re.findall(r"https?://[^\s)>]+", section)):
+            citation_rows.append({
+                "run_date": date.today().isoformat(),
+                "model": MODEL_NAME,
+                "question_number": question_number,
+                "source_url": url.rstrip(".,;"),
+            })
+
+    if citation_rows:
+        citations_exist = CITATIONS_FILE.exists()
+        with CITATIONS_FILE.open(
+            "a", newline="", encoding="utf-8"
+        ) as file:
+            writer = csv.DictWriter(file, fieldnames=CITATION_FIELDS)
+            if not citations_exist:
+                writer.writeheader()
+            writer.writerows(citation_rows)
 
     print("\nShare of Voice results saved.")
 
